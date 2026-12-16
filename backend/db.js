@@ -135,32 +135,39 @@ export async function ensureSeed() {
   const targetPassword = process.env.DHARMA_ADMIN_PASSWORD || 'Admin@123'
 
   if (d.admins.length === 0) {
-    // No admin at all — seed from env vars
+    // No admin at all — create from env vars
     await seedAdmin(d)
     saveDb()
+    console.log('[db] Admin seeded from environment variables.')
     return
   }
 
-  // Admin exists — check whether the env email has changed
-  const existingAdmin = d.admins.find(a => a.seeded)
-  if (!existingAdmin) return // manually created admin, leave alone
+  // Find the seeded admin by email or by the seeded flag
+  let existingAdmin = d.admins.find(a => a.email === targetEmail)
+  if (!existingAdmin) {
+    // Check by seeded flag (handles case where email changed)
+    existingAdmin = d.admins.find(a => a.seeded === true)
+  }
 
-  if (existingAdmin.email !== targetEmail) {
-    // Email changed in env — update email and re-hash the new password
-    console.log('[db] Admin email changed in env — updating seeded admin credentials.')
+  if (!existingAdmin) {
+    // No matching admin found — add one (keeps any manually-created admins)
+    await seedAdmin(d)
+    saveDb()
+    console.log('[db] Admin seeded from environment variables (new entry).')
+    return
+  }
+
+  // Always sync email + password from env vars on every startup.
+  // This ensures a Render redeploy with new env vars immediately takes effect.
+  const emailChanged = existingAdmin.email !== targetEmail
+  const passwordOk = await bcrypt.compare(targetPassword, existingAdmin.passwordHash)
+
+  if (emailChanged || !passwordOk) {
     existingAdmin.email = targetEmail
     existingAdmin.passwordHash = await bcrypt.hash(targetPassword, 10)
+    existingAdmin.seeded = true
     saveDb()
-    return
-  }
-
-  // Email matches — verify the password still works
-  const passwordMatches = await bcrypt.compare(targetPassword, existingAdmin.passwordHash)
-  if (!passwordMatches) {
-    // Password changed in env (or db was seeded with old fallback) — re-hash
-    console.log('[db] Admin password changed in env — updating seeded admin password hash.')
-    existingAdmin.passwordHash = await bcrypt.hash(targetPassword, 10)
-    saveDb()
+    console.log('[db] Seeded admin credentials updated from environment variables.')
   }
 }
 
