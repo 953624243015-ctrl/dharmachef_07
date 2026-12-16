@@ -23,7 +23,7 @@ import reviewRoutes from './routes/reviews.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST = path.join(__dirname, '..', 'dist')
-const PORT = Number(process.env.DHARMA_API_PORT || 8787)
+const PORT = Number(process.env.PORT || process.env.DHARMA_API_PORT || 8787)
 
 async function main() {
   await ensureSeed()
