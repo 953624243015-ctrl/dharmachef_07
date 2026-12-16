@@ -10,6 +10,7 @@ import type {
   Address, AdminCustomer, AdminStats, AdminUser, AuthUser, CartView, Category,
   DeliveryOrder, FoodItem, Review,
 } from '../types'
+import type { CustomizationChoice } from '../types/customization'
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '/api'
 const TOKEN_KEY = 'dc_token'
@@ -141,7 +142,12 @@ export async function apiGetCart(): Promise<CartView> {
   return data.cart
 }
 
-export async function apiSaveCart(items: { foodId: string; qty: number }[]): Promise<CartView> {
+export async function apiSaveCart(items: {
+  foodId: string
+  qty: number
+  customization?: CustomizationChoice | null
+  custKey?: string
+}[]): Promise<CartView> {
   const data = await request<{ cart: CartView }>('/cart', {
     method: 'PUT',
     body: JSON.stringify({ items }),

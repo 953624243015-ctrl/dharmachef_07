@@ -3,6 +3,7 @@ import type {
   User, Recipe, ShoppingList, ChatMessage, VoiceLanguage,
   AuthUser, AdminUser, CartView, FoodItem,
 } from '../types'
+import type { CustomizationChoice } from '../types/customization'
 import {
   apiMe, apiGetCart, apiSaveCart, clearSession, getToken, getRole,
 } from '../services/api'
@@ -48,8 +49,10 @@ interface AppContextValue {
   cartCount: number
   cartBusy: boolean
   loadCart: () => Promise<void>
-  addToCart: (food: FoodItem, qty?: number) => Promise<void>
-  setCartQty: (foodId: string, qty: number) => Promise<void>
+  addToCart: (food: FoodItem, qty?: number, customization?: CustomizationChoice | null) => Promise<void>
+  addToCartCustomized: (food: FoodItem, qty: number, customization: CustomizationChoice | null) => Promise<void>
+  setCartQty: (foodId: string, qty: number, custKey?: string) => Promise<void>
+  removeCartLine: (foodId: string, custKey?: string) => Promise<void>
   clearCartState: () => void
 }
 
@@ -112,7 +115,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else setCart(null)
   }, [authUser, loadCart])
 
-  const persistCart = useCallback(async (items: { foodId: string; qty: number }[]) => {
+  const persistCart = useCallback(async (
+    items: { foodId: string; qty: number; customization?: CustomizationChoice | null; custKey?: string }[],
+  ) => {
     setCartBusy(true)
     try {
       setCart(await apiSaveCart(items))
@@ -121,29 +126,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const addToCart = useCallback(async (food: FoodItem, qty = 1) => {
+  // Simple add (no customization) — keeps backward compat with FoodCard quick-add
+  const addToCart = useCallback(async (food: FoodItem, qty = 1, customization: CustomizationChoice | null = null) => {
     const current = cart?.items ?? []
+    const custKey = customization ? JSON.stringify(customization.chosen.map(c => c.optionId).sort()) : ''
+    const existing = current.find(l => l.foodId === food.id && (l.custKey ?? '') === custKey)
     const next = current
-      .filter(l => l.foodId !== food.id)
-      .map(l => ({ foodId: l.foodId, qty: l.qty }))
-    const existing = current.find(l => l.foodId === food.id)
-    next.push({ foodId: food.id, qty: Math.min((existing?.qty ?? 0) + qty, 20) })
+      .filter(l => !(l.foodId === food.id && (l.custKey ?? '') === custKey))
+      .map(l => ({ foodId: l.foodId, qty: l.qty, customization: l.customization ?? null, custKey: l.custKey ?? '' }))
+    next.push({ foodId: food.id, qty: Math.min((existing?.qty ?? 0) + qty, 20), customization, custKey })
     await persistCart(next)
   }, [cart, persistCart])
 
-  const setCartQty = useCallback(async (foodId: string, qty: number) => {
+  // Add with customization chosen on FoodDetail page
+  const addToCartCustomized = useCallback(async (food: FoodItem, qty: number, customization: CustomizationChoice | null) => {
+    await addToCart(food, qty, customization)
+  }, [addToCart])
+
+  const setCartQty = useCallback(async (foodId: string, qty: number, custKey = '') => {
     const current = cart?.items ?? []
-    let next = current.map(l => ({ foodId: l.foodId, qty: l.qty }))
-    if (qty <= 0) next = next.filter(l => l.foodId !== foodId)
-    else next = next.map(l => (l.foodId === foodId ? { foodId: l.foodId, qty: Math.min(qty, 20) } : l))
+    let next = current.map(l => ({
+      foodId: l.foodId, qty: l.qty,
+      customization: l.customization ?? null, custKey: l.custKey ?? '',
+    }))
+    if (qty <= 0) {
+      next = next.filter(l => !(l.foodId === foodId && l.custKey === custKey))
+    } else {
+      const idx = next.findIndex(l => l.foodId === foodId && l.custKey === custKey)
+      if (idx >= 0) next[idx] = { ...next[idx], qty: Math.min(qty, 20) }
+    }
     await persistCart(next)
   }, [cart, persistCart])
+
+  const removeCartLine = useCallback(async (foodId: string, custKey = '') => {
+    await setCartQty(foodId, 0, custKey)
+  }, [setCartQty])
 
   const authLogin = useCallback((u: AuthUser) => setAuthUser(u), [])
   const authLogout = useCallback(() => {
-    clearSession()
-    setAuthUser(null)
-    setCart(null)
+    clearSession(); setAuthUser(null); setCart(null)
   }, [])
   const adminLogin = useCallback((a: AdminUser) => { setAdmin(a); setAuthUser(null) }, [])
   const adminLogout = useCallback(() => { clearSession(); setAdmin(null) }, [])
@@ -176,7 +197,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       authUser, authReady, authLogin, authLogout,
       isAdmin: !!admin, admin, adminLogin, adminLogout,
       cart, cartCount, cartBusy, loadCart,
-      addToCart, setCartQty,
+      addToCart, addToCartCustomized, setCartQty, removeCartLine,
       clearCartState: () => setCart(null),
     }}>
       {children}

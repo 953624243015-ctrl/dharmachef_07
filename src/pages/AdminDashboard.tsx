@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Check, X, ArrowRight, Users, ReceiptText, Utensils,
-  IndianRupee, RefreshCw, LogOut, Star, Trash2,
+  IndianRupee, RefreshCw, LogOut, Star, Trash2, Download,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import {
@@ -12,6 +12,8 @@ import {
 import { ApiError } from '../services/api'
 import type { AdminCustomer, AdminStats, DeliveryOrder, DeliveryOrderStatus, Review } from '../types'
 import { StarSummary } from '../components/ui/StarRating'
+import { CustomizationSummary } from '../components/ui/CustomizationPanel'
+import { generateOrderPDF } from '../services/pdfService'
 import clsx from 'clsx'
 
 const NEXT_LABEL: Record<string, string> = {
@@ -237,17 +239,26 @@ export default function AdminDashboard() {
 
                         <div>
                           <p className="text-xs uppercase tracking-wider text-brand-brown-light mb-1">Items</p>
-                          <ul className="text-sm text-brand-brown space-y-1 mb-3">
-                            {o.items.map(i => (
-                              <li key={i.foodId} className="flex justify-between">
-                                <span>{i.qty} × {i.name}</span>
-                                <span>₹{i.lineTotal}</span>
+                          <ul className="text-sm text-brand-brown space-y-2 mb-3">
+                            {o.items.map((i, idx) => (
+                              <li key={`${i.foodId}-${idx}`}>
+                                <div className="flex justify-between">
+                                  <span>{i.qty} × {i.name}</span>
+                                  <span>₹{i.lineTotal}</span>
+                                </div>
+                                <CustomizationSummary customization={i.customization} />
                               </li>
                             ))}
                           </ul>
-                          <p className="text-xs text-brand-brown-light mb-3">
+                          <p className="text-xs text-brand-brown-light mb-2">
                             Subtotal ₹{o.subtotal} · Delivery ₹{o.deliveryFee} · <strong className="text-brand-orange">Total ₹{o.total}</strong>
                           </p>
+                          <button
+                            onClick={() => generateOrderPDF(o)}
+                            className="flex items-center gap-1.5 mb-3 text-xs text-brand-orange border border-brand-orange px-3 py-1.5 rounded-lg hover:bg-orange-50 transition-colors"
+                          >
+                            <Download size={12} /> Download Invoice PDF
+                          </button>
 
                           {/* Accept / reject */}
                           {o.status === 'PLACED' && (

@@ -75,7 +75,19 @@ r.post('/', requireUser, (req, res) => {
     const f = db.foods.find(x => x.id === it.foodId)
     if (!f) continue
     if (f.available === false) return res.status(409).json({ error: `${f.name} is currently unavailable. Please remove it from your cart.` })
-    items.push({ foodId: f.id, name: f.name, price: f.price, qty: it.qty, lineTotal: f.price * it.qty, image: f.image, veg: f.veg })
+    const addOnTotal = it.customization?.addOnTotal ?? 0
+    const unitPrice = f.price + addOnTotal
+    items.push({
+      foodId: f.id,
+      name: f.name,
+      price: f.price,
+      qty: it.qty,
+      lineTotal: unitPrice * it.qty,
+      image: f.image,
+      veg: f.veg,
+      addOnTotal,
+      customization: it.customization || null,
+    })
   }
   if (!items.length) return res.status(400).json({ error: 'Your cart is empty.' })
 

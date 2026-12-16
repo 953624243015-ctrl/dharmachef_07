@@ -58,15 +58,18 @@ r.get('/foods/:id', (req, res) => {
 
 function readCart(db, userId) {
   const items = db.carts[userId] || []
-  // keep only existing foods, clamp quantities
+  // keep only existing foods, clamp quantities; pass through customization
   const cleaned = []
   for (const it of items) {
     const f = db.foods.find(x => x.id === it.foodId)
     if (!f || !Number.isInteger(it.qty) || it.qty <= 0) continue
     const qty = Math.min(it.qty, 20)
-    const existing = cleaned.find(c => c.foodId === it.foodId)
+    // For multi-customization: each customization variant is a separate cart entry
+    // We key by foodId+custKey so the same food with different customizations stacks as separate lines
+    const custKey = it.custKey || ''
+    const existing = cleaned.find(c => c.foodId === it.foodId && (c.custKey || '') === custKey)
     if (existing) existing.qty = Math.min(existing.qty + qty, 20)
-    else cleaned.push({ foodId: it.foodId, qty })
+    else cleaned.push({ foodId: it.foodId, qty, customization: it.customization || null, custKey })
   }
   return cleaned
 }
@@ -74,7 +77,21 @@ function readCart(db, userId) {
 function cartView(db, userId) {
   const items = readCart(db, userId).map(it => {
     const f = db.foods.find(x => x.id === it.foodId)
-    return { foodId: f.id, name: f.name, price: f.price, image: f.image, veg: f.veg, restaurant: f.restaurant, qty: it.qty, lineTotal: f.price * it.qty, available: f.available !== false }
+    const addOnTotal = it.customization?.addOnTotal ?? 0
+    const unitPrice = f.price + addOnTotal
+    return {
+      foodId: f.id,
+      name: f.name,
+      price: f.price,
+      image: f.image,
+      veg: f.veg,
+      restaurant: f.restaurant,
+      qty: it.qty,
+      lineTotal: unitPrice * it.qty,
+      available: f.available !== false,
+      customization: it.customization || null,
+      custKey: it.custKey || '',
+    }
   })
   const subtotal = items.reduce((s, i) => s + i.lineTotal, 0)
   const deliveryFee = items.length === 0 || subtotal >= 499 ? 0 : 39
@@ -97,9 +114,14 @@ r.put('/cart', requireUser, (req, res) => {
     if (qty === 0) continue
     const f = db.foods.find(x => x.id === it.foodId)
     if (!f) continue
-    const ex = cleaned.find(c => c.foodId === f.id)
+    // accept customization payload (validated shape from client)
+    const customization = it.customization && typeof it.customization === 'object'
+      ? { chosen: Array.isArray(it.customization.chosen) ? it.customization.chosen : [], addOnTotal: Number(it.customization.addOnTotal) || 0, specialInstructions: String(it.customization.specialInstructions || '') }
+      : null
+    const custKey = it.custKey || ''
+    const ex = cleaned.find(c => c.foodId === f.id && (c.custKey || '') === custKey)
     if (ex) ex.qty = Math.min(ex.qty + qty, 20)
-    else cleaned.push({ foodId: f.id, qty: Math.min(qty, 20) })
+    else cleaned.push({ foodId: f.id, qty: Math.min(qty, 20), customization, custKey })
   }
   db.carts[req.user.id] = cleaned
   saveDb()

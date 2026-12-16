@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ReceiptText, RotateCcw } from 'lucide-react'
-import { apiMyOrders, ApiError } from '../services/api'
+import { ReceiptText, RotateCcw, Download } from 'lucide-react'
+import { apiMyOrders, apiOrder, ApiError } from '../services/api'
+import { generateOrderPDF } from '../services/pdfService'
 import type { DeliveryOrder } from '../types'
 import clsx from 'clsx'
 
@@ -62,10 +63,10 @@ export default function Orders() {
             <h2 className="font-display font-bold text-brand-brown text-xl mb-3">{section.title}</h2>
             <div className="space-y-3">
               {section.list.map(o => (
-                <Link key={o.id} to={`/orders/${o.id}`} className="card p-4 flex items-center gap-4 hover:border-brand-orange transition-colors">
-                  <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center text-xl flex-shrink-0">🍽</div>
+                <div key={o.id} className="card p-4 flex items-center gap-4 hover:border-brand-orange transition-colors">
+                  <Link to={`/orders/${o.id}`} className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center text-xl flex-shrink-0">🍽</Link>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <Link to={`/orders/${o.id}`} className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-brand-brown text-sm">{o.code}</span>
                       <span className={clsx(
                         'text-[11px] px-2 py-0.5 rounded-full font-semibold',
@@ -75,16 +76,28 @@ export default function Orders() {
                       )}>
                         {o.statusLabel}
                       </span>
-                    </div>
+                    </Link>
                     <p className="text-xs text-brand-brown-light truncate mt-0.5">
                       {o.items.reduce((s, i) => s + i.qty, 0)} items · placed {new Date(o.placedAt).toLocaleString()}
                     </p>
                   </div>
-                  <div className="text-right flex-shrink-0">
+                  <div className="text-right flex-shrink-0 flex flex-col items-end gap-1">
                     <div className="font-bold text-brand-orange">₹{o.total}</div>
-                    <div className="text-[11px] text-brand-orange">Track →</div>
+                    <button
+                      onClick={async (e) => {
+                        e.preventDefault()
+                        try {
+                          const full = await apiOrder(o.id)
+                          generateOrderPDF(full)
+                        } catch { alert('Could not download invoice. Try again.') }
+                      }}
+                      title="Download Invoice"
+                      className="flex items-center gap-1 text-[11px] text-brand-orange hover:underline"
+                    >
+                      <Download size={11} /> PDF
+                    </button>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           </div>

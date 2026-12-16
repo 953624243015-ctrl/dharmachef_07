@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, XCircle, RefreshCw } from 'lucide-react'
+import { ArrowLeft, XCircle, RefreshCw, Download } from 'lucide-react'
 import { apiCancelOrder, apiOrder } from '../services/api'
 import { ApiError } from '../services/api'
 import OrderTimeline from '../components/ui/OrderTimeline'
+import { CustomizationSummary } from '../components/ui/CustomizationPanel'
 import type { DeliveryOrder } from '../types'
+import { generateOrderPDF } from '../services/pdfService'
 
 export default function OrderTracking() {
   const { id } = useParams<{ id: string }>()
@@ -108,16 +110,30 @@ export default function OrderTracking() {
           {/* Items */}
           <div className="card p-5">
             <h3 className="font-display font-bold text-brand-brown text-lg mb-3">Order Items</h3>
-            <div className="space-y-2">
-              {order.items.map(i => (
-                <div key={i.foodId} className="flex items-center justify-between text-sm">
-                  <Link to={`/food/${i.foodId}`} className="text-brand-brown hover:text-brand-orange">
-                    {i.qty} × {i.name} <span className="text-xs text-brand-brown-light">(₹{i.price} each)</span>
-                  </Link>
-                  <span className="font-semibold text-brand-brown">₹{i.lineTotal}</span>
+            <div className="space-y-3">
+              {order.items.map((i, idx) => (
+                <div key={`${i.foodId}-${idx}`} className="flex items-start justify-between text-sm border-b border-orange-50 pb-3 last:border-0 last:pb-0">
+                  <div className="flex-1 min-w-0 mr-4">
+                    <Link to={`/food/${i.foodId}`} className="text-brand-brown hover:text-brand-orange font-medium">
+                      {i.qty} × {i.name}
+                    </Link>
+                    <p className="text-xs text-brand-brown-light">
+                      ₹{i.price} base{i.addOnTotal ? ` + ₹${i.addOnTotal} extras` : ''}
+                    </p>
+                    <CustomizationSummary customization={i.customization} />
+                  </div>
+                  <span className="font-semibold text-brand-brown flex-shrink-0">₹{i.lineTotal}</span>
                 </div>
               ))}
             </div>
+
+            {/* PDF download */}
+            <button
+              onClick={() => generateOrderPDF(order)}
+              className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 border-2 border-brand-orange text-brand-orange rounded-xl font-semibold text-sm hover:bg-orange-50 transition-colors"
+            >
+              <Download size={15} /> Download Invoice PDF
+            </button>
           </div>
 
           {/* Timeline */}

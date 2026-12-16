@@ -230,6 +230,8 @@ export interface CartLine {
   qty: number
   lineTotal: number
   available: boolean
+  customization?: import('./customization').CustomizationChoice | null
+  custKey?: string
 }
 
 export interface CartView {
@@ -251,6 +253,8 @@ export interface OrderSnapshotItem {
   lineTotal: number
   image: string | null
   veg: boolean
+  addOnTotal?: number
+  customization?: import('./customization').CustomizationChoice | null
 }
 
 export interface OrderHistoryEntry {

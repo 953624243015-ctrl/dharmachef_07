@@ -31,4 +31,15 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      // jsPDF 4.x has optional deps (canvg, html2canvas, dompurify) for HTML
+      // rendering that we never use. Externalize them so the build doesn't fail.
+      external: ['canvg', 'html2canvas', 'dompurify'],
+    },
+  },
+  optimizeDeps: {
+    // Pre-bundle jsPDF and exclude its unused optional deps
+    exclude: ['canvg', 'html2canvas', 'dompurify'],
+  },
 })
