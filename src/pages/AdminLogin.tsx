@@ -64,7 +64,7 @@ export default function AdminLogin() {
           </button>
 
           <p className="text-xs text-brand-brown-light mt-4 text-center leading-relaxed">
-            Demo credentials (from <code>.env.example</code>): <code>admin@dharmachef.test</code> / <code>Admin@123</code>
+            Use the admin credentials configured for this deployment.
           </p>
           <p className="text-xs text-center mt-3">
             <Link to="/" className="text-brand-orange hover:underline">← Back to store</Link>
